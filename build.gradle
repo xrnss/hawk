@@ -1,0 +1,89 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '2.2.20'
+}
+
+group = 'club.rnss.hawk'
+version = '1.0'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.jetbrains.kotlin:kotlin-test'
+    implementation 'info.picocli:picocli:4.7.7'
+    implementation "org.ow2.asm:asm:9.10.1"
+    implementation "org.ow2.asm:asm-tree:9.10.1"
+    implementation 'org.ow2.asm:asm-util:9.10.1'
+    implementation 'org.tinylog:tinylog-api-kotlin:2.7.0'
+    implementation 'org.tinylog:tinylog-impl:2.7.0'
+}
+
+kotlin {
+    jvmToolchain(8)
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    manifest {
+        attributes(
+                "Main-Class": "club.rnss.hawk.HawkCommandKt"
+        )
+    }
+
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from {
+        configurations.runtimeClasspath
+                .findAll { it.name.endsWith(".jar") }
+                .collect { zipTree(it) }
+    }
+}
+
+tasks.register("testingJar", Jar) {
+    dependsOn(tasks.classes)
+
+    archiveClassifier = "HawkTest"
+
+    manifest {
+        attributes["Main-Class"] = "club.rnss.test.Example"
+    }
+
+    from(sourceSets.main.output)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn(configurations.runtimeClasspath)
+
+    include("club/rnss/hawk/Bootstrap.class")
+    include("club/rnss/hawk/HawkAnnotation.class")
+    include("club/rnss/test/**")
+}
+
+tasks.register("testHawk", JavaExec) {
+    dependsOn(tasks.testingJar)
+
+    group = "hawk"
+
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = "club.rnss.hawk.HawkCommandKt"
+
+    args(
+            tasks.testingJar.archiveFile.get().asFile.absolutePath,
+            "-o", tasks.testingJar.archiveFile.get().asFile.parent + "/HawkTestNativeCompiled.jar",
+    )
+}
+
+tasks.register("runCompiled", Exec) {
+    dependsOn(tasks.named("testHawk"))
+
+    commandLine(
+            "java", "-jar",
+            tasks.testingJar.archiveFile.get().asFile.parent + "/HawkTestNativeCompiled.jar"
+    )
+}
+
+tasks.named("testHawk") {
+    finalizedBy("runCompiled")
+}

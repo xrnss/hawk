@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+gradle/
+gradlew
+gradlew.bat
+
+# IntelliJ
+.idea/
+out/
+
+# Kotlin
+.kotlin
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
